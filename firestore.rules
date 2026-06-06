@@ -1,0 +1,30 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 帳目：每位使用者只能存取自己的紀錄
+    match /transactions/{txId} {
+      // 查詢（list）：必須帶 user_id == 自己 的 where 條件，否則 Firestore 拒絕
+      allow list: if request.auth != null
+        && resource.data.user_id == request.auth.uid;
+
+      // 讀單筆
+      allow get: if request.auth != null
+        && resource.data.user_id == request.auth.uid;
+
+      // 新增：user_id 必須是自己，且金額為非負數字
+      allow create: if request.auth != null
+        && request.resource.data.user_id == request.auth.uid
+        && request.resource.data.amount is number
+        && request.resource.data.amount >= 0
+        && request.resource.data.type in ['income', 'expense'];
+
+      // 刪除：只能刪自己的
+      allow delete: if request.auth != null
+        && resource.data.user_id == request.auth.uid;
+
+      // MVP 不開放編輯
+      allow update: if false;
+    }
+  }
+}
